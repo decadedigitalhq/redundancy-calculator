@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Embeddable calculator (loaded in an iframe on other people's sites).
+     Deliberately has NO Google Analytics and sets no cookies, so host sites
+     don't have to mention us in their own privacy policies. -->
+<title>Redundancy Pay Calculator (Australia) | Redundancy Calculator AU</title>
+<meta name="description" content="Free Australian redundancy pay calculator for your website, based on the Fair Work NES.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://ausredundancycalculator.com.au/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="stylesheet" href="styles.css">
+<style>
+  html, body { background: transparent; }
+  body { margin: 0; padding: 2px; }
+  .calculator { box-shadow: none; }
+  .calculator .card-body { padding: 22px 20px 18px; }
+  .calculator .card-head { padding: 12px 20px; }
+  .field { margin-bottom: 16px; }
+  .checkbox-field { margin-bottom: 14px; padding: 10px 12px; }
+  .section-label { margin: 18px 0 10px; padding-top: 14px; }
+  .calc-btn { margin-top: 4px; }
+  .tear-line { margin: 22px -20px 0; }
+  .result .amount { font-size: 2.2rem; }
+  .donut-wrap { gap: 22px; }
+  .widget-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 6px 12px;
+    border-top: 1px solid var(--line);
+    padding: 10px 20px; font-size: 0.76rem; color: var(--ink-faint);
+    background: var(--paper);
+  }
+  .widget-foot a { color: var(--teal); font-weight: 600; text-decoration: none; }
+  .widget-foot a:hover { text-decoration: underline; }
+  .next-link { display: inline-block; margin-top: 12px; font-size: 0.88rem; font-weight: 600; }
+  @media (max-width: 420px) {
+    .calculator .card-body { padding: 18px 14px 14px; }
+    .calculator .card-head { padding: 10px 14px; font-size: 0.66rem; }
+    .tear-line { margin: 22px -14px 0; }
+    .widget-foot { padding: 10px 14px; }
+    .donut { width: 140px; height: 140px; }
+    .donut-hole { width: 92px; height: 92px; }
+    .donut-hole .total-amount { font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="calculator">
+  <div class="card-head"><span><span class="dot"></span>Redundancy Payout Estimate</span><span>NES 2026</span></div>
+  <div class="card-body">
+
+    <div class="field">
+      <label for="years">Years of continuous service</label>
+      <input type="number" id="years" min="0" step="0.1" placeholder="e.g. 5" inputmode="decimal">
+      <div class="hint">Use decimals for part years: 4.5 = 4 years 6 months.</div>
+    </div>
+
+    <div class="field">
+      <label for="payAmount">Ordinary pay (before tax)</label>
+      <div class="field-row">
+        <input type="number" id="payAmount" min="0" step="1" placeholder="e.g. 1500" inputmode="decimal">
+        <select id="payPeriod" aria-label="Pay period">
+          <option value="weekly">per week</option>
+          <option value="fortnightly">per fortnight</option>
+          <option value="monthly">per month</option>
+          <option value="yearly">per year</option>
+        </select>
+      </div>
+      <div class="hint">Base rate only. Leave out overtime, bonuses, allowances and super.</div>
+    </div>
+
+    <div class="checkbox-field">
+      <input type="checkbox" id="smallBusiness">
+      <label for="smallBusiness">The employer has fewer than 15 employees (small business)</label>
+    </div>
+
+    <div class="checkbox-field">
+      <input type="checkbox" id="over45">
+      <label for="over45">Over 45 with 2+ years of service (extra week of notice)</label>
+    </div>
+
+    <div class="field">
+      <label for="leaveWeeks">Unused annual leave in weeks (optional)</label>
+      <input type="number" id="leaveWeeks" min="0" step="0.1" placeholder="e.g. 2.4" inputmode="decimal">
+      <div class="hint">Shown in days? Divide by 5 (12 days = 2.4 weeks).</div>
+    </div>
+
+    <div class="checkbox-field">
+      <input type="checkbox" id="leaveLoading">
+      <label for="leaveLoading">Add 17.5% leave loading (if the award or contract includes it)</label>
+    </div>
+
+    <button class="calc-btn" type="button" onclick="calculatePayout()">Calculate payout</button>
+
+    <div class="tear-line" id="tearLine"></div>
+    <div class="result" id="resultBox" aria-live="polite">
+      <div id="resultContent"></div>
+    </div>
+  </div>
+  <div class="widget-foot">
+    <span>NES minimums only. Not legal or financial advice.</span>
+    <a id="creditLink" href="https://ausredundancycalculator.com.au/?utm_source=embed&amp;utm_medium=widget" target="_blank" rel="noopener">Redundancy Calculator AU &#8599;</a>
+  </div>
+</div>
+
+<script>
+// Tag outbound links with the host site, so GA on our main site shows which
+// embeds send visitors (utm_content = host domain). Nothing is stored here.
+var hostSite = '';
+try { hostSite = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+function siteUrl(path) {
+  return 'https://ausredundancycalculator.com.au' + path +
+    '?utm_source=embed&utm_medium=widget' + (hostSite ? '&utm_content=' + encodeURIComponent(hostSite) : '');
+}
+document.getElementById('creditLink').href = siteUrl('/');
+
+function toWeekly(amount, period) {
+  switch (period) {
+    case 'weekly': return amount;
+    case 'fortnightly': return amount / 2;
+    case 'monthly': return amount * 12 / 52;
+    case 'yearly': return amount / 52;
+    default: return amount;
+  }
+}
+
+function getRedundancyWeeks(years) {
+  if (years < 1) return 0;
+  if (years < 2) return 4;
+  if (years < 3) return 6;
+  if (years < 4) return 7;
+  if (years < 5) return 8;
+  if (years < 6) return 10;
+  if (years < 7) return 11;
+  if (years < 8) return 13;
+  if (years < 9) return 14;
+  if (years < 10) return 16;
+  return 12;
+}
+
+function getNoticeWeeks(years, over45) {
+  var base;
+  if (years <= 1) base = 1;
+  else if (years <= 3) base = 2;
+  else if (years <= 5) base = 3;
+  else base = 4;
+  if (over45 && years >= 2) base += 1;
+  return base;
+}
+
+function fmt(n) {
+  return '$' + n.toLocaleString('en-AU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function calculatePayout() {
+  var years = parseFloat(document.getElementById('years').value);
+  var payAmount = parseFloat(document.getElementById('payAmount').value);
+  var payPeriod = document.getElementById('payPeriod').value;
+  var smallBusiness = document.getElementById('smallBusiness').checked;
+  var over45 = document.getElementById('over45').checked;
+  var leaveWeeksInput = parseFloat(document.getElementById('leaveWeeks').value);
+  var leaveLoading = document.getElementById('leaveLoading').checked;
+
+  var resultBox = document.getElementById('resultBox');
+  var resultContent = document.getElementById('resultContent');
+  var tearLine = document.getElementById('tearLine');
+
+  tearLine.className = 'tear-line show';
+  resultBox.className = 'result show';
+
+  if (isNaN(years) || isNaN(payAmount) || years < 0 || payAmount < 0) {
+    resultContent.innerHTML = '<div class="label-row">Check your numbers</div><p>Please enter valid figures for years of service and pay.</p>';
+    sendHeight();
+    return;
+  }
+
+  var weeklyPay = toWeekly(payAmount, payPeriod);
+  var leaveWeeks = isNaN(leaveWeeksInput) || leaveWeeksInput < 0 ? 0 : leaveWeeksInput;
+
+  var redundancyWeeks = smallBusiness ? 0 : getRedundancyWeeks(years);
+  var redundancyPay = redundancyWeeks * weeklyPay;
+  var noticeWeeks = getNoticeWeeks(years, over45);
+  var noticePay = noticeWeeks * weeklyPay;
+  var leavePay = leaveWeeks * weeklyPay * (leaveLoading ? 1.175 : 1);
+  var total = redundancyPay + noticePay + leavePay;
+
+  var note = smallBusiness
+    ? '<div class="note">Small business exemption applied to redundancy pay ($0). Notice pay and unused leave are still owed.</div>'
+    : '<div class="note">NES minimum estimate only. An award, agreement or contract may give more. Long service leave is paid separately.</div>';
+  var next = '<a class="next-link" href="' + siteUrl('/guides') + '" target="_blank" rel="noopener">Tax, long service leave and next steps &#8599;</a>';
+
+  if (total === 0) {
+    resultContent.innerHTML =
+      '<div class="stamp">Estimate</div>' +
+      '<div class="label-row">Minimum entitlement</div>' +
+      '<div class="amount">$0</div>' +
+      '<div class="weeks">Not yet eligible, or all fields are at zero</div>' + note + next;
+    sendHeight();
+    return;
+  }
+
+  var parts = [], cursor = 0;
+  function seg(val, colour) {
+    if (val <= 0) return;
+    var pct = (val / total) * 100;
+    parts.push(colour + ' ' + cursor + '% ' + (cursor + pct) + '%');
+    cursor += pct;
+  }
+  seg(redundancyPay, 'var(--teal)');
+  seg(noticePay, 'var(--gold)');
+  seg(leavePay, 'var(--clay)');
+
+  var legend = '';
+  if (redundancyPay > 0) legend += '<div class="legend-item"><span class="legend-swatch" style="background:var(--teal)"></span><span class="legend-label">Redundancy pay (' + redundancyWeeks + ' wks)</span><span class="legend-value">' + fmt(redundancyPay) + '</span></div>';
+  legend += '<div class="legend-item"><span class="legend-swatch" style="background:var(--gold)"></span><span class="legend-label">Notice pay (' + noticeWeeks + ' wks)</span><span class="legend-value">' + fmt(noticePay) + '</span></div>';
+  if (leavePay > 0) legend += '<div class="legend-item"><span class="legend-swatch" style="background:var(--clay)"></span><span class="legend-label">Annual leave (' + leaveWeeks + ' wks' + (leaveLoading ? ' +17.5%' : '') + ')</span><span class="legend-value">' + fmt(leavePay) + '</span></div>';
+
+  resultContent.innerHTML =
+    '<div class="stamp">Estimate</div>' +
+    '<div class="label-row">Estimated total payout</div>' +
+    '<div class="amount">' + fmt(total) + '</div>' +
+    '<div class="donut-wrap">' +
+      '<div class="donut" style="background:conic-gradient(' + parts.join(', ') + ')"><div class="donut-hole"><div class="total-label">Total</div><div class="total-amount">$' + Math.round(total).toLocaleString('en-AU') + '</div></div></div>' +
+      '<div class="legend">' + legend + '</div>' +
+    '</div>' + note + next;
+  sendHeight();
+}
+
+// Auto-height: tell the host page how tall we are (used by the optional
+// script in the embed code). Only a number is sent.
+function sendHeight() {
+  if (window.parent === window) return;
+  // Measure the card itself (not the window), so the height can't feed back on itself.
+  var card = document.querySelector('.calculator');
+  var h = Math.ceil(card.getBoundingClientRect().bottom + window.scrollY) + 4;
+  if (h === lastHeight) return;
+  lastHeight = h;
+  window.parent.postMessage({ arcHeight: h }, '*');
+}
+var lastHeight = 0;
+window.addEventListener('load', sendHeight);
+window.addEventListener('resize', sendHeight);
+if (window.ResizeObserver) new ResizeObserver(sendHeight).observe(document.querySelector('.calculator'));
+</script>
+</body>
+</html>
